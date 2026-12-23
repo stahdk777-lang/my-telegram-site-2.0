@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>оло</title>
+<meta name="claude:search" content="Личное хранилище файлов и картинок в минималистичном чёрно-белом стиле соцсети. Можно перетаскивать файлы, смотреть фото и видео, слушать музыку во встроенном плеере и переключать светлую и тёмную тему.">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=Unbounded:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--fg:#000;--mute:#737373;--card:#f4f4f4;--line:#e6e6e6;--ease:cubic-bezier(.22,1,.36,1);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--fg:#fff;--mute:#8a8a8a;--card:#121212;--line:#262626;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--fg:#fff;--mute:#8a8a8a;--card:#121212;--line:#262626;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 Onest,system-ui,sans-serif;padding:0 16px 150px}
+main{max-width:620px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
+h1{font:700 30px Unbounded,system-ui,sans-serif;letter-spacing:-1px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:transform .3s var(--ease),background .3s,color .3s,opacity .3s}
+button:active{transform:scale(.92)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.round{width:42px;height:42px;border-radius:50%;background:var(--card);display:grid;place-items:center;flex:none;font-size:17px}
+#drop{width:100%;padding:34px 16px;border:2px dashed var(--line);border-radius:24px;transition:.4s var(--ease)}
+#drop b{display:block;font-size:17px}
+#drop span,.meta,#note{color:var(--mute);font-size:13px}
+#drop.over{border-color:var(--fg);background:var(--card);transform:scale(1.03)}
+#note{text-align:center;margin-top:8px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:18px 0}
+nav button{padding:8px 16px;border-radius:99px;background:var(--card);white-space:nowrap}
+nav button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+article{border:1px solid var(--line);border-radius:22px;padding:12px;margin-bottom:12px;animation:in .5s var(--ease) both;transition:opacity .3s,transform .3s var(--ease)}
+article.out{opacity:0;transform:translateX(60px)}
+@keyframes in{from{opacity:0;transform:translateY(-12px) scale(.96)}}
+.row{display:flex;align-items:center;gap:10px}
+.info{flex:1;min-width:0}
+.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.shot{display:block;width:100%;padding:0;margin-bottom:10px;border-radius:14px;overflow:hidden;background:var(--card)}
+.shot img,.shot video{display:block;width:100%;max-height:420px;object-fit:cover;transition:transform .6s var(--ease)}
+.shot:hover img{transform:scale(1.03)}
+.playing{border-color:var(--fg)}
+#empty{text-align:center;color:var(--mute);padding:40px 0}
+#player{position:fixed;left:0;right:0;bottom:0;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px));transform:translateY(130%);transition:transform .6s var(--ease)}
+#player.on{transform:none}
+#player>div{max-width:620px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:12px}
+#pp{background:var(--fg);color:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--fg);margin-top:8px}
+#view{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:60px 16px;opacity:0;visibility:hidden;transition:.35s}
+#view.on{opacity:1;visibility:visible}
+#view img,#view video{max-width:100%;max-height:80vh;border-radius:16px}
+#close{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top,0px))}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>оло</h1><button class="round" id="theme" aria-label="Сменить тему">◐</button></header>
+<button id="drop"><b>Закинь файлы сюда</b><span>или нажми, чтобы выбрать</span></button>
+<input type="file" id="file" multiple hidden>
+<p id="note">Файлы хранятся только в этом браузере на этом устройстве</p>
+<nav id="tabs"></nav>
+<div id="feed"></div>
+</main>
+<div id="player"><div>
+<div class="row">
+<div class="info"><div class="name" id="song"></div><div class="meta" id="time"></div></div>
+<button class="round" id="prev" aria-label="Предыдущий">⏮&#xFE0E;</button>
+<button class="round" id="pp" aria-label="Играть или пауза">▶&#xFE0E;</button>
+<button class="round" id="next" aria-label="Следующий">⏭&#xFE0E;</button>
+</div>
+<input type="range" id="seek" value="0" min="0" max="1000" aria-label="Перемотка">
+</div></div>
+<div id="view"><button class="round" id="close" aria-label="Закрыть">✕</button><div id="stage"></div></div>
+<script>
+const $=id=>document.getElementById(id),root=document.documentElement;
+let items=[],db=null,filter='all',current=null,downloads=null;
+const audio=new Audio();
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+
+try{const t=localStorage.getItem('theme');if(t)root.dataset.theme=t}catch{}
+$('theme').onclick=e=>{
+  const dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+  const set=()=>{root.dataset.theme=dark?'light':'dark';try{localStorage.setItem('theme',root.dataset.theme)}catch{}};
+  if(!document.startViewTransition)return set();
+  const r=e.currentTarget.getBoundingClientRect(),x=r.x+21,y=r.y+21;
+  document.startViewTransition(set).ready.then(()=>root.animate(
+    {clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(150% at ${x}px ${y}px)`]},
+    {duration:700,easing:'ease-in-out',pseudoElement:'::view-transition-new(root)'}));
+};
+
+const kind=f=>['image','audio','video'].find(k=>f.type.startsWith(k+'/'))||'file';
+const size=n=>n<1048576?Math.max(1,Math.round(n/1024))+' КБ':(n/1048576).toFixed(1)+' МБ';
+const warn=()=>$('note').textContent='Браузер не дал сохранить: файл пропадёт после закрытия страницы';
+function store(fn){
+  if(!db)return warn();
+  try{const tx=db.transaction('f','readwrite');fn(tx.objectStore('f'));tx.onabort=warn}catch{warn()}
+}
+function add(files){
+  for(const f of files){
+    const it={id:Date.now()+Math.random(),name:f.name,blob:f};
+    items.unshift(it);store(s=>s.put(it));
+  }
+  filter='all';render();
+}
+
+const tabs={all:'Всё',image:'Картинки',audio:'Музыка',video:'Видео',file:'Файлы'};
+for(const [k,v] of Object.entries(tabs)){
+  const b=el('button','',v);b.dataset.k=k;b.onclick=()=>{filter=k;render()};$('tabs').append(b);
+}
+function card(it){
+  it.url||=URL.createObjectURL(it.blob);
+  const k=kind(it.blob),a=el('article',current===it?'playing':''),row=el('div','row');
+  if(k==='image'||k==='video'){
+    const shot=el('button','shot'),m=el(k==='image'?'img':'video');
+    m.src=it.url;m.alt=it.name;if(k==='video'){m.muted=true;m.preload='metadata'}
+    shot.setAttribute('aria-label','Открыть '+it.name);shot.append(m);shot.onclick=()=>open(it);a.append(shot);
+  }
+  if(k==='audio'){
+    const p=el('button','round',current===it&&!audio.paused?'❚❚':'▶\uFE0E');
+    p.setAttribute('aria-label','Играть');p.onclick=()=>play(it);row.append(p);
+  }
+  const info=el('div','info');
+  info.append(el('div','name',it.name),el('div','meta',size(it.blob.size)));
+  row.append(info);
+  if(downloads){
+    const d=el('button','round','↓');d.setAttribute('aria-label','Скачать');
+    d.onclick=()=>downloads.save({filename:it.name,data:it.blob}).catch(()=>$('note').textContent='Не получилось скачать этот файл');
+    row.append(d);
+  }
+  const x=el('button','round','✕');x.setAttribute('aria-label','Удалить');
+  x.onclick=()=>{
+    if(!x.dataset.sure){x.dataset.sure=1;x.textContent='🗑';setTimeout(()=>{delete x.dataset.sure;x.textContent='✕'},2500);return}
+    a.classList.add('out');
+    setTimeout(()=>{
+      items=items.filter(i=>i!==it);store(s=>s.delete(it.id));
+      if(current===it){audio.pause();current=null;$('player').classList.remove('on')}
+      URL.revokeObjectURL(it.url);render();
+    },300);
+  };
+  row.append(x);a.append(row);return a;
+}
+function render(){
+  for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.k===filter);
+  const list=items.filter(i=>filter==='all'||kind(i.blob)===filter);
+  $('feed').replaceChildren(...list.map(card));
+  if(!list.length){const p=el('p','','Здесь пока пусто. Закинь первый файл.');p.id='empty';$('feed').append(p)}
+}
+
+function play(it){
+  if(current===it){audio.paused?audio.play():audio.pause();return}
+  current=it;audio.src=it.url||=URL.createObjectURL(it.blob);
+  audio.play().catch(()=>$('time').textContent='Этот формат не играет');
+  $('song').textContent=it.name;$('player').classList.add('on');render();
+}
+function step(d){
+  const s=items.filter(i=>kind(i.blob)==='audio');
+  if(s.length)play(s[(s.indexOf(current)+d+s.length)%s.length]);
+}
+const mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+audio.ontimeupdate=()=>{if(audio.duration){$('seek').value=audio.currentTime/audio.duration*1000;$('time').textContent=mm(audio.currentTime)+' / '+mm(audio.duration)}};
+audio.onplay=audio.onpause=()=>{$('pp').textContent=audio.paused?'▶\uFE0E':'❚❚';render()};
+audio.onended=()=>step(1);
+$('seek').oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/1000*audio.duration};
+$('pp').onclick=()=>current&&play(current);
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+
+function open(it){
+  const v=kind(it.blob)==='video',m=el(v?'video':'img');m.src=it.url;
+  if(v){m.controls=m.autoplay=m.playsInline=true;audio.pause()}
+  $('stage').replaceChildren(m);$('view').classList.add('on');
+}
+function shut(){$('view').classList.remove('on');$('stage').replaceChildren()}
+$('close').onclick=shut;
+onkeydown=e=>{if(e.key==='Escape')shut()};
+
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=e=>{add(e.target.files);e.target.value=''};
+ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+ondragleave=e=>{if(!e.relatedTarget)$('drop').classList.remove('over')};
+ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');add(e.dataTransfer.files)};
+
+render();
+try{
+  const q=indexedDB.open('olo',1);
+  q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'id'});
+  q.onerror=warn;
+  q.onsuccess=()=>{
+    db=q.result;
+    const all=db.transaction('f').objectStore('f').getAll();
+    all.onsuccess=()=>{
+      const have=new Set(items.map(i=>i.id));
+      items.push(...all.result.filter(i=>!have.has(i.id)));
+      items.sort((a,b)=>b.id-a.id);render();
+    };
+  };
+}catch{warn()}
+window.claude?.use?.('downloads').then(d=>{downloads=d;render()});
+</script>
+</body>
+</html>
